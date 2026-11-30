@@ -1339,7 +1339,8 @@ def _pretty_nested_value(key: str, value: Any, index: Dict[str, Dict[str, Any]],
                 media_item['display'] = ' | '.join(display_bits)
                 media_item['title'] = title
                 media_item['file'] = file_value
-                
+                file_value = file_value.split("\\")
+                file_value = file_value[-1]
             if entry.get('_PRIM'):
                 media_item['_PRIM'] = entry.get('_PRIM')
                 
@@ -1871,7 +1872,7 @@ def _create_cover_page(document: Document, first_person_name: str):
     document.add_page_break()
 
 
-def generate_docx(report_path: Optional[str] = None, output_path: Optional[str] = None, json_path: Optional[str] = None, indexNoms: Optional[bool] = False,indexLieux: Optional[bool] = False,indexProfessions: Optional[bool] = False) -> Path:
+def generate_docx(report_path: Optional[str] = None, output_path: Optional[str] = None, json_path: Optional[str] = None, indexNoms: Optional[bool] = False,indexLieux: Optional[bool] = False,indexProfessions: Optional[bool] = False, media_path: Optional[str] = "/resources") -> Path:
     """
     Orchestre la deuxième étape : la génération du document Word (.docx).
     1. S'assure que le rapport intermédiaire existe (le génère si besoin).

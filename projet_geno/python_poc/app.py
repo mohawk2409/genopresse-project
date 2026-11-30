@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 from PySide6.QtWidgets import (
@@ -64,11 +65,6 @@ class MainPage(QWidget):
         layout2 = QVBoxLayout()
         h_box.addLayout(layout1, 1)   # la colonne principale prend toute la largeur disponible
         h_box.addLayout(layout2)
-        # self.setGeometry(300,300)
-        # layout1.resize(window.width()//2, window.height()//2)
-        # tool_bar = QToolBar()
-        # tool_bar.addWidget(tool_bar)
-        # layout.addLayout(tool_bar)
 
         # Grille : colonne 0 = libellés, colonne 1 = champs (s'étirent), colonne 2 = boutons
         grid = QGridLayout()
@@ -76,7 +72,9 @@ class MainPage(QWidget):
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(6)
         label_align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-
+        title = QLabel("GED2DOCX")
+        title.setFont(QFont('Arial', 24, QFont.Weight.Bold))   # taille 24, en gras
+        title.setContentsMargins(0, 0, 0, 12)        
         def add_row(row, label, field, button):
             grid.addWidget(QLabel(label), row, 0, alignment=label_align)
             grid.addWidget(field, row, 1)
@@ -85,28 +83,39 @@ class MainPage(QWidget):
 
         # Ligne 0 : fichier GED source
         self.ged_input = QLineEdit(DEFAULT_GED)
+
         self.ged_input.setPlaceholderText('Choisis un fichier .ged avec "Browse GED"')
         btn_ged = QPushButton('Browse GED')
         btn_ged.clicked.connect(self.browse_ged)
-        title = QLabel("GED2DOCX")
-        title.setFont(QFont('Arial', 24, QFont.Weight.Bold))   # taille 24, en gras
-        title.setContentsMargins(0, 0, 0, 12)                   # un peu d'espace sous le titre
+           # un peu d'espace sous le titre
         # ligne 0, colonne 0, sur 1 ligne et 3 colonnes -> centré sur toute la largeur
         grid.addWidget(title, 0, 0, 1, 3, alignment=Qt.AlignmentFlag.AlignCenter)
-        add_row(1, 'Fichier GED :', self.ged_input, btn_ged)
 
+        add_row(1, 'Fichier GED :', self.ged_input, btn_ged)
         # Ligne 1 : nom du JSON à générer + conversion
         self.json_name_input = QLineEdit('report')
         self.json_name_input.setPlaceholderText('Nom du fichier JSON')
         btn_convert = QPushButton('Convert GED → JSON')
         btn_convert.clicked.connect(self.convert_ged)
-        add_row(2, 'Nom du JSON :', self.json_name_input, btn_convert)
 
+
+        self.media_input = QLineEdit("")
+        btn_media = QPushButton('Browse Media folder')
+        btn_media.clicked.connect(self.browse_media)
+
+        add_row(2, 'Dossier Média :', self.media_input, btn_media)
+        # Ligne 1 : nom du JSON à générer + conversion
+        self.json_name_input = QLineEdit('report')
+        self.json_name_input.setPlaceholderText('Nom du fichier JSON')
+        btn_convert = QPushButton('Convert GED → JSON')
+        btn_convert.clicked.connect(self.convert_ged)
+
+        add_row(3, 'Nom du JSON :', self.json_name_input, btn_convert)
         # Ligne 2 : JSON utilisé pour la génération (= target/<nom>.json, mis à jour en direct)
         self.json_input = QLineEdit()
         btn_json = QPushButton('Browse JSON')
         btn_json.clicked.connect(self.browse_json)
-        add_row(3, 'Fichier JSON :', self.json_input, btn_json)
+        add_row(4, 'Fichier JSON :', self.json_input, btn_json)
         self.json_name_input.textChanged.connect(self.update_json_path)
         self.update_json_path(self.json_name_input.text())
 
@@ -114,7 +123,7 @@ class MainPage(QWidget):
         self.out_input = QLineEdit('output')
         btn_out = QPushButton('Browse Output')
         btn_out.clicked.connect(self.browse_out)
-        add_row(4, 'Sortie DOCX :', self.out_input, btn_out)
+        add_row(5, 'Sortie DOCX :', self.out_input, btn_out)
 
         layout1.addLayout(grid)
         layout1.addSpacing(10)
@@ -174,6 +183,9 @@ class MainPage(QWidget):
         if not ged_path.is_file():
             self.status.setText(f'Error: fichier GED introuvable : {ged_path}')
             return
+        if ged_path.stat().st_size == 0:
+            self.status.setText(f'Error: le fichier GED est vide (0 octet) : {ged_path}')
+            return
         if json_path is None:
             self.status.setText('Error: indique un nom pour le fichier JSON')
             return
@@ -182,9 +194,16 @@ class MainPage(QWidget):
         QApplication.processEvents()
         try:
             TARGET_DIR.mkdir(parents=True, exist_ok=True)
-            convert_file(ged_path, json_path)
+            media_path = self.media_input.text().strip() or None   # vide = on garde les chemins du .ged
+            convert_file(ged_path, json_path, media_path)
             self.json_input.setText(str(json_path))   # le JSON est prêt pour "Generate"
-            self.status.setText(f'Converted: {json_path}')
+            with open(json_path, encoding='utf-8') as f:
+                nb_personnes = sum(1 for n in json.load(f).get('@graph', [])
+                                   if isinstance(n, dict) and n.get('@type') == 'foaf:Person')
+            if nb_personnes == 0:
+                self.status.setText(f'Attention : aucune personne trouvée dans {ged_path.name} — le rapport sera vide.')
+            else:
+                self.status.setText(f'Converted: {json_path} ({nb_personnes} personnes)')
         except Exception as e:
             self.status.setText(f'Error: {e}')
 
@@ -192,6 +211,11 @@ class MainPage(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, 'Open JSON', '', 'JSON Files (*.json);;All Files (*)')
         if path:
             self.json_input.setText(path)
+
+    def browse_media(self):
+        path= QFileDialog.getExistingDirectory(self, 'Open Media folder', '')
+        if path:
+            self.media_input.setText(path)
 
     def browse_out(self):
         path, _ = QFileDialog.getSaveFileName(self, 'Save DOCX', self.out_input.text(), 'Word Documents (*.docx)')

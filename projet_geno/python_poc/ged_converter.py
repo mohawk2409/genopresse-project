@@ -16,6 +16,7 @@ Utilisation en ligne de commande :
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -449,8 +450,12 @@ def _apply_parents(known: Dict[str, dict], obj: dict, famc: dict, parents: Dict[
 # API publique
 # ---------------------------------------------------------------------------
 
-def ged_to_json(ged_path) -> Dict[str, Any]:
-    """Lit un fichier .ged et renvoie le graphe JSON-LD sous forme de dict."""
+def ged_to_json(ged_path, media_path=None) -> Dict[str, Any]:
+    """Lit un fichier .ged et renvoie le graphe JSON-LD sous forme de dict.
+
+    Si `media_path` est donné, le dossier de chaque fichier média (FILE) est
+    remplacé par ce dossier (voir set_media_path). Le fichier .ged n'est jamais modifié.
+    """
     graph: Dict[str, Any] = {
         "@context": {
             "foaf": "http://xmlns.com/foaf/0.1/",
@@ -476,17 +481,57 @@ def ged_to_json(ged_path) -> Dict[str, Any]:
             known[obj.get("@id")] = obj
 
     graph["@graph"] = _link_people(known)
+    if media_path:
+        set_media_path(graph, media_path)
     return graph
 
 
-def convert_file(ged_path, json_path) -> Path:
-    """Convertit ged_path en JSON et l'écrit dans json_path (UTF-8)."""
+def convert_file(ged_path, json_path, media_path=None) -> Path:
+    """Convertit ged_path en JSON et l'écrit dans json_path (UTF-8).
+
+    media_path : dossier où se trouvent les images/documents (facultatif).
+    """
     json_path = Path(json_path)
-    data = ged_to_json(ged_path)
+    data = ged_to_json(ged_path, media_path)
     with open(json_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     return json_path
 
+
+def _with_media_dir(file_value: str, media_path: str) -> str:
+    """'C:\\ancien\\dossier\\photo.jpg' + '/Users/moi/Medias' -> '/Users/moi/Medias/photo.jpg'"""
+    file_name = re.split(r"[\\/]", file_value.strip())[-1]   # gère les chemins Windows (\) et Mac (/)
+    return os.path.join(media_path, file_name) if file_name else file_value
+
+
+def set_media_path(data: Any, media_path: str) -> int:
+    """Remplace le dossier de tous les fichiers médias (balises FILE) par `media_path`.
+
+    Travaille sur le JSON converti (en mémoire), PAS sur le fichier .ged :
+    le .ged d'origine n'est jamais modifié. Seul le nom du fichier est conservé.
+    Renvoie le nombre de chemins remplacés.
+    """
+    count = 0
+    if isinstance(data, list):
+        for item in data:
+            count += set_media_path(item, media_path)
+    elif isinstance(data, dict):
+        for key, value in data.items():
+            if key == "FILE":
+                # FILE peut être une valeur seule, un objet {"GEDVALUE": ...} ou une liste des deux
+                values = value if isinstance(value, list) else [value]
+                for i, v in enumerate(values):
+                    if isinstance(v, str) and v.strip():
+                        values[i] = _with_media_dir(v, media_path)
+                        count += 1
+                    elif isinstance(v, dict) and isinstance(v.get("GEDVALUE"), str) and v["GEDVALUE"].strip():
+                        v["GEDVALUE"] = _with_media_dir(v["GEDVALUE"], media_path)
+                        count += 1
+                if not isinstance(value, list):
+                    data[key] = values[0]
+            else:
+                count += set_media_path(value, media_path)
+    return count
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or not sys.argv[1]:
