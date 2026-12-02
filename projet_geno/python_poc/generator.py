@@ -1872,7 +1872,14 @@ def _create_cover_page(document: Document, first_person_name: str):
     document.add_page_break()
 
 
-def generate_docx(report_path: Optional[str] = None, output_path: Optional[str] = None, json_path: Optional[str] = None, indexNoms: Optional[bool] = False,indexLieux: Optional[bool] = False,indexProfessions: Optional[bool] = False, media_path: Optional[str] = "/resources") -> Path:
+def generate_docx(report_path: Optional[str] = None, 
+                  output_path: Optional[str] = None, 
+                  json_path: Optional[str] = None, 
+                  indexNoms: Optional[bool] = False,
+                  indexLieux: Optional[bool] = False,
+                  indexProfessions: Optional[bool] = False, 
+                  media_path: Optional[str] = "/resources",
+                  nb_gen: Optional[str] = "") -> Path:
     """
     Orchestre la deuxième étape : la génération du document Word (.docx).
     1. S'assure que le rapport intermédiaire existe (le génère si besoin).
@@ -1956,77 +1963,82 @@ def generate_docx(report_path: Optional[str] = None, output_path: Optional[str] 
     toc_entries: List[Tuple[str, str]] = []   # (texte affiché, nom du signet)
     document.add_page_break()
 
+
     # Nombre de personnes connues par génération (pour "Cette section présente N ancêtres…")
     people_per_gen: Dict[int, int] = {}
     for person in report.get('people', []):
         gen = _generation_number(person.get('generation'))
-        if gen is not None:
-            people_per_gen[gen] = people_per_gen.get(gen, 0) + 1
 
+        if gen is not None:
+            if nb_gen == gen:
+                last_gen = None
+            people_per_gen[gen] = people_per_gen.get(gen, 0) + 1
     last_gen = None
     for person in report.get('people', []):
-
         generation = _generation_number(person.get('generation'))
-        if generation is not None and generation != last_gen:
-            if last_gen is not None:
-                document.add_page_break()
-            last_gen = generation
-            meta_paragraph = document.add_paragraph()
-            meta_run = meta_paragraph.add_run(f"Génération {generation}")
-            meta_run.font.size = Pt(20)
-            bookmark = f"toc_gen_{generation}_{len(toc_entries)}"
-            _add_bookmark(meta_paragraph, bookmark)
-            toc_entries.append((f"Génération {generation}", bookmark))
+        if generation != None:
+            if generation <=nb_gen:
+                if generation is not None and generation != last_gen:
+                    if last_gen is not None:
+                        document.add_page_break()
+                    last_gen = generation
+                    meta_paragraph = document.add_paragraph()
+                    meta_run = meta_paragraph.add_run(f"Génération {generation}")
+                    meta_run.font.size = Pt(20)
+                    bookmark = f"toc_gen_{generation}_{len(toc_entries)}"
+                    _add_bookmark(meta_paragraph, bookmark)
+                    toc_entries.append((f"Génération {generation}", bookmark))
 
-            if generation > 1:
-                bound = person.get('bound')
-                generation_paragraph = document.add_paragraph()
-                periode = f" Ces personnes ont vécu entre les années {bound[0]} et {bound[1]}." if bound else ""
-                generation_paragraph.add_run(f"Cette section présente {people_per_gen[generation]} ancêtres de Didier Michel connus à la {generation}ème génération.{periode} ")
+                    if generation > 1:
+                        bound = person.get('bound')
+                        generation_paragraph = document.add_paragraph()
+                        periode = f" Ces personnes ont vécu entre les années {bound[0]} et {bound[1]}." if bound else ""
+                        generation_paragraph.add_run(f"Cette section présente {people_per_gen[generation]} ancêtres de Didier Michel connus à la {generation}ème génération.{periode} ")
 
-        title_paragraph = document.add_paragraph()
-        title_paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        title_run = title_paragraph.add_run(f"{person.get('order', '')}. {person.get('title', person.get('id', 'Unknown person'))}")
-        title_run.bold = True
-        title_run.font.size = Pt(14)
-        if person.get('id'):
-            _add_bookmark(title_paragraph, _bookmark_name(person['id']))
+                title_paragraph = document.add_paragraph()
+                title_paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                title_run = title_paragraph.add_run(f"{person.get('order', '')}. {person.get('title', person.get('id', 'Unknown person'))}")
+                title_run.bold = True
+                title_run.font.size = Pt(14)
+
+                if person.get('id'):
+                    _add_bookmark(title_paragraph, _bookmark_name(person['id']))
 
 
 
-        # Toutes les informations de la personne rassemblées en un seul texte,
-        # plutôt qu'éclatées entre plusieurs champs/paragraphes.
-        summary_paragraph = document.add_paragraph()
-        morceaux = person.get('summary', [])
-        noms = person.get('nom', [])
-        for position, morceau in enumerate(morceaux):
-            if morceau:
-                summary_paragraph.add_run(morceau)
-            if position < len(noms):
-                summary_paragraph.add_run(noms[position]).bold = True
+                # Toutes les informations de la personne rassemblées en un seul texte,
+                # plutôt qu'éclatées entre plusieurs champs/paragraphes.
+                summary_paragraph = document.add_paragraph()
+                morceaux = person.get('summary', [])
+                noms = person.get('nom', [])
+                for position, morceau in enumerate(morceaux):
+                    if morceau:
+                        summary_paragraph.add_run(morceau)
+                    if position < len(noms):
+                        summary_paragraph.add_run(noms[position]).bold = True
 
-        # Les pièces jointes (images, documents) restent affichées à part,
-        # car elles ne peuvent pas être fondues dans le texte.
-        file_paths = [
-            line[len(_FILE_SENTINEL):]
-            for line in _dict_to_text_lines(person.get('lines', {}))
-            if line.startswith(_FILE_SENTINEL)
-        ]
-        for file_path in file_paths:
-            ext = Path(file_path).suffix.lower()
-            if ext in IMAGE_EXTENSIONS:
-                try:
-                    document.add_picture(file_path, width=Inches(4))
-                    document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
-                except Exception as img_err:
-                    p = document.add_paragraph()
-                    p.add_run(f"[Image non chargée : {Path(file_path).name} — {img_err}]").italic = True
-            else:
-                p = document.add_paragraph()
-                p.paragraph_format.left_indent = Pt(28)
-                p.add_run(f"📄 {Path(file_path).name}")
+                # Les pièces jointes (images, documents) restent affichées à part,
+                # car elles ne peuvent pas être fondues dans le texte.
+                file_paths = [
+                    line[len(_FILE_SENTINEL):]
+                    for line in _dict_to_text_lines(person.get('lines', {}))
+                    if line.startswith(_FILE_SENTINEL)
+                ]
+                for file_path in file_paths:
+                    ext = Path(file_path).suffix.lower()
+                    if ext in IMAGE_EXTENSIONS:
+                        try:
+                            document.add_picture(file_path, width=Inches(4))
+                            document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                        except Exception as img_err:
+                            p = document.add_paragraph()
+                            p.add_run(f"[Image non chargée : {Path(file_path).name} — {img_err}]").italic = True
+                    else:
+                        p = document.add_paragraph()
+                        p.paragraph_format.left_indent = Pt(28)
+                        p.add_run(f"📄 {Path(file_path).name}")
 
-        document.add_paragraph('')
+                document.add_paragraph('')
     document.add_page_break()
 
 

@@ -75,11 +75,12 @@ class MainPage(QWidget):
         title = QLabel("GED2DOCX")
         title.setFont(QFont('Arial', 24, QFont.Weight.Bold))   # taille 24, en gras
         title.setContentsMargins(0, 0, 0, 12)        
-        def add_row(row, label, field, button):
+        def add_row(row, label, field, button = None):
             grid.addWidget(QLabel(label), row, 0, alignment=label_align)
             grid.addWidget(field, row, 1)
-            button.setFixedWidth(BUTTON_WIDTH)
-            grid.addWidget(button, row, 2)
+            if button:
+                button.setFixedWidth(BUTTON_WIDTH)
+                grid.addWidget(button, row, 2)
 
         # Ligne 0 : fichier GED source
         self.ged_input = QLineEdit(DEFAULT_GED)
@@ -99,23 +100,28 @@ class MainPage(QWidget):
         btn_convert.clicked.connect(self.convert_ged)
 
 
+        self.generation = QLineEdit("")
+
+        add_row(2, 'Nombre de génération', self.generation)
+
         self.media_input = QLineEdit("")
         btn_media = QPushButton('Browse Media folder')
         btn_media.clicked.connect(self.browse_media)
 
-        add_row(2, 'Dossier Média :', self.media_input, btn_media)
+        add_row(3, 'Dossier Média :', self.media_input, btn_media)
         # Ligne 1 : nom du JSON à générer + conversion
         self.json_name_input = QLineEdit('report')
         self.json_name_input.setPlaceholderText('Nom du fichier JSON')
         btn_convert = QPushButton('Convert GED → JSON')
         btn_convert.clicked.connect(self.convert_ged)
 
-        add_row(3, 'Nom du JSON :', self.json_name_input, btn_convert)
+        add_row(4, 'Nom du JSON :', self.json_name_input, btn_convert)
         # Ligne 2 : JSON utilisé pour la génération (= target/<nom>.json, mis à jour en direct)
         self.json_input = QLineEdit()
         btn_json = QPushButton('Browse JSON')
         btn_json.clicked.connect(self.browse_json)
-        add_row(4, 'Fichier JSON :', self.json_input, btn_json)
+
+        add_row(5, 'Fichier JSON :', self.json_input, btn_json)
         self.json_name_input.textChanged.connect(self.update_json_path)
         self.update_json_path(self.json_name_input.text())
 
@@ -123,7 +129,7 @@ class MainPage(QWidget):
         self.out_input = QLineEdit('output')
         btn_out = QPushButton('Browse Output')
         btn_out.clicked.connect(self.browse_out)
-        add_row(5, 'Sortie DOCX :', self.out_input, btn_out)
+        add_row(6, 'Sortie DOCX :', self.out_input, btn_out)
 
         layout1.addLayout(grid)
         layout1.addSpacing(10)
@@ -139,13 +145,6 @@ class MainPage(QWidget):
         h_actions.addStretch()
         h_actions.addWidget(self.btn_generate)
         layout1.addLayout(h_actions)
-        self.btn_test1 = QRadioButton("Activer index ?")
-        # self.btn_test1.clicked.connect()
-        # self.btn_test2 = QRadioButton("test2")
-        self.btn_test1.clicked.connect(self.test)
-        layout2.addWidget(self.btn_test1)
-        # layout2.addLayout(self.btn_test1)
-        # layout.addWidget(self.btn_test2)
 
         # Status
         self.status = QLabel('')
@@ -231,13 +230,19 @@ class MainPage(QWidget):
         if not out.is_absolute():
             out = TARGET_DIR / out    # un simple nom ("output") -> enregistré dans le dossier cible
         try:
+            if self.generation.text() == "": 
+                self.generation.text()
+                nb_gen = 1000
+            else:
+                nb_gen = int(self.generation.text())
             TARGET_DIR.mkdir(parents=True, exist_ok=True)
             out.parent.mkdir(parents=True, exist_ok=True)
             generate_docx(json_path=self.json_input.text(), output_path=str(out),
                           report_path=str(TARGET_DIR / 'extracted_report.json'),
                           indexNoms=self.window_.index_page.btn_noms.isChecked(),
                           indexLieux=self.window_.index_page.btn_lieux.isChecked(),
-                          indexProfessions=self.window_.index_page.btn_professions.isChecked())
+                          indexProfessions=self.window_.index_page.btn_professions.isChecked(),
+                          nb_gen=nb_gen)
             self.status.setText(f'Done: {out}')
         except Exception as e:
             self.status.setText(f'Error: {e}')
