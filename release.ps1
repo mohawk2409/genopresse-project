@@ -13,11 +13,11 @@ param(
 )
 
 # ======================= CONFIGURATION =======================
-$To          = @("charton.r78330@gmail.com")   # one or more addresses
+$To          = @("charton78@orange.fr")   # one or more addresses
 $From        = "charton.r78330@gmail.com"
 $SmtpServer  = "smtp.gmail.com"             # Outlook/Hotmail: smtp-mail.outlook.com
 $SmtpPort    = 587
-$ProjectName = "Genopresse project"
+$ProjectName = "Genopresse project" 	
 $CredFile    = Join-Path $env:USERPROFILE ".git-notify-cred.xml"
 # =============================================================
 
