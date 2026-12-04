@@ -1820,21 +1820,21 @@ def _dict_to_text_lines(data: Any, indent: int = 0) -> List[str]:
     return lines
 
 
-def _create_cover_page(document: Document, first_person_name: str):
+def _create_cover_page(document: Document, first_person_name: str, name_author: Optional[str] = "", book_title: Optional[str]= ""):
     """
     Crée une page de garde simple au début du document.
     """
     # Ajoute le nom, centré
     p_nom = document.add_paragraph()
     p_nom.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run_nom = p_nom.add_run("Nom\n") # Remplacez "Nom" par le texte souhaité
+    run_nom = p_nom.add_run(name_author) # Remplacez "Nom" par le texte souhaité
     run_nom.font.size = Pt(24)
     run_nom.bold = True
 
     # Ajoute le titre, centré
     p_titre = document.add_paragraph()
     p_titre.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run_titre = p_titre.add_run("TITRE\n") # Remplacez "TITRE" par le texte souhaité
+    run_titre = p_titre.add_run(book_title) # Remplacez "TITRE" par le texte souhaité
     run_titre.font.size = Pt(48)
     run_titre.font.name = "Georgia"
     run_titre.italic = True
@@ -1853,8 +1853,6 @@ def _create_cover_page(document: Document, first_person_name: str):
 
     # Ajoute les images (assurez-vous que les chemins sont corrects)
     try:
-        # p_image = document.add_paragraph()
-        # p_image.alignment = 
         document.add_picture(str(PROJECT_ROOT / 'resources' / 'image1.png'), width=Pt(200))
         # Permet d'accéder au dernier paragraphe et de le centrer
         last_paragraph = document.paragraphs[-1] 
@@ -1863,8 +1861,6 @@ def _create_cover_page(document: Document, first_person_name: str):
         document.add_picture(str(PROJECT_ROOT / 'resources'/ 'image2.png'), width=Pt(200))
         last_paragraph = document.paragraphs[-1]
         last_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        # run_image = paragraph.add_run()
-        # inline_shapes = run
     except FileNotFoundError:
         document.add_paragraph("(Images non trouvées, veuillez vérifier les chemins)")
 
@@ -1879,7 +1875,9 @@ def generate_docx(report_path: Optional[str] = None,
                   indexLieux: Optional[bool] = False,
                   indexProfessions: Optional[bool] = False, 
                   media_path: Optional[str] = "/resources",
-                  nb_gen: Optional[str] = "") -> Path:
+                  nb_gen: Optional[str] = "",
+                  name_author: Optional[str] = "",
+                  book_title: Optional[str] = "") -> Path:
     """
     Orchestre la deuxième étape : la génération du document Word (.docx).
     1. S'assure que le rapport intermédiaire existe (le génère si besoin).
@@ -1923,7 +1921,7 @@ def generate_docx(report_path: Optional[str] = None,
         for p in report.get('people', [])
         if p.get('id')
     }
-    _create_cover_page(document, first_person_name)
+    _create_cover_page(document, first_person_name, name_author, book_title)
     # ------------------------------------
 
     _set_header_footer(document, 'GEDCOM JSON report')

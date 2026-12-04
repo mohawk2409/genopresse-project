@@ -39,9 +39,10 @@ class MainWindow(QWidget):
         self.stack = QStackedWidget()
         self.main_page = MainPage(self)
         self.index_page = IndexPage(self)
+        self.cover_page = CoverPage(self)
         self.stack.addWidget(self.main_page)
         self.stack.addWidget(self.index_page)
-        h_box = QHBoxLayout()
+        self.stack.addWidget(self.cover_page)
         layout1 = QVBoxLayout()
         layout1.addWidget(self.stack)
         self.setLayout(layout1)
@@ -54,6 +55,9 @@ class MainWindow(QWidget):
 
     def show_index(self):
         self.stack.setCurrentWidget(self.index_page)
+
+    def show_cover(self):
+        self.stack.setCurrentWidget(self.cover_page)
 
 
 class MainPage(QWidget):
@@ -137,11 +141,14 @@ class MainPage(QWidget):
         # Boutons d'action côte à côte
         h_actions = QHBoxLayout()
         btn_indexs = QPushButton("Index")
+        btn_cover = QPushButton("Page de garde")
         btn_indexs.clicked.connect(self.window_.show_index)
+        btn_cover.clicked.connect(self.window_.show_cover)
         self.btn_generate = QPushButton('Generate')
         self.btn_generate.clicked.connect(self.generate)
         self.btn_generate.setDefault(True)
         h_actions.addWidget(btn_indexs)
+        h_actions.addWidget(btn_cover)
         h_actions.addStretch()
         h_actions.addWidget(self.btn_generate)
         layout1.addLayout(h_actions)
@@ -242,14 +249,12 @@ class MainPage(QWidget):
                           indexNoms=self.window_.index_page.btn_noms.isChecked(),
                           indexLieux=self.window_.index_page.btn_lieux.isChecked(),
                           indexProfessions=self.window_.index_page.btn_professions.isChecked(),
-                          nb_gen=nb_gen)
+                          nb_gen=nb_gen, name_author=self.window_.cover_page.name_author.text(),
+                          book_title=self.window_.cover_page.book_title.text())
             self.status.setText(f'Done: {out}')
         except Exception as e:
             self.status.setText(f'Error: {e}')
 
-    def test(self):
-        if(self.btn_test1.isChecked() == True):
-            print(self.btn_test1.isChecked())
     
 
 
@@ -270,6 +275,48 @@ class IndexPage(QWidget):
         layout.addWidget(self.btn_lieux, alignment=Qt.AlignHCenter)
         layout.addWidget(self.btn_professions, alignment=Qt.AlignHCenter)
 
+        layout.addStretch()
+        self.setLayout(layout)
+
+class CoverPage(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window_ = window
+        layout = QVBoxLayout()
+        btn_back = QPushButton("← Retour")
+        btn_back.clicked.connect(self.window_.show_main)
+        layout.addWidget(btn_back, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        title = QLabel("Page de garde")
+        title.setFont(QFont('Arial', 18, QFont.Weight.Bold))
+
+        # Rectangle invisible qui regroupe les libellés et les champs
+        form = QWidget()
+        form.setFixedWidth(380)
+        grid = QGridLayout(form)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        label_align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+        # Ajoute tes champs ici
+        self.name_author_l = QLabel("Nom de l'auteur :")
+        self.name_author = QLineEdit("")
+        self.name_author.setPlaceholderText("Prénom Nom")
+        grid.addWidget(self.name_author_l, 0, 0, alignment=label_align)
+        grid.addWidget(self.name_author, 0, 1)
+
+        self.book_title_l = QLabel("Titre du livre :")
+        self.book_title = QLineEdit("Titre")
+        self.book_title.setPlaceholderText("Titre du livre")
+        grid.addWidget(self.book_title_l, 1, 0, alignment=label_align)
+        grid.addWidget(self.book_title, 1, 1)
+
+        # Les deux "stretch" centrent le bloc verticalement
+        layout.addStretch()
+        layout.addWidget(title, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(16)
+        layout.addWidget(form, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch()
         self.setLayout(layout)
 
