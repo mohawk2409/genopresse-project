@@ -222,6 +222,7 @@ class MainPage(QWidget):
         path= QFileDialog.getExistingDirectory(self, 'Open Media folder', '')
         if path:
             self.media_input.setText(path)
+            print(path)
 
     def browse_out(self):
         path, _ = QFileDialog.getSaveFileName(self, 'Save DOCX', self.out_input.text(), 'Word Documents (*.docx)')
@@ -249,8 +250,11 @@ class MainPage(QWidget):
                           indexNoms=self.window_.index_page.btn_noms.isChecked(),
                           indexLieux=self.window_.index_page.btn_lieux.isChecked(),
                           indexProfessions=self.window_.index_page.btn_professions.isChecked(),
-                          nb_gen=nb_gen, name_author=self.window_.cover_page.name_author.text(),
-                          book_title=self.window_.cover_page.book_title.text())
+                          nb_gen=nb_gen, 
+                          name_author=self.window_.cover_page.name_author.text(),
+                          book_title=self.window_.cover_page.book_title.text(),
+                          editor=self.window_.cover_page.editor.text(),
+                          year=self.window_.cover_page.year.text())
             self.status.setText(f'Done: {out}')
         except Exception as e:
             self.status.setText(f'Error: {e}')
@@ -311,6 +315,17 @@ class CoverPage(QWidget):
         self.book_title.setPlaceholderText("Titre du livre")
         grid.addWidget(self.book_title_l, 1, 0, alignment=label_align)
         grid.addWidget(self.book_title, 1, 1)
+
+        self.year_l = QLabel("Année")
+        self.year = QLineEdit("")
+        self.year.setPlaceholderText("2026")
+        grid.addWidget(self.year_l, 2, 0, alignment=label_align)
+        grid.addWidget(self.year, 2, 1)
+
+        self.editor_l = QLabel("Editeur")
+        self.editor = QLineEdit("")
+        grid.addWidget(self.editor_l, 3, 0, alignment=label_align)
+        grid.addWidget(self.editor, 3, 1)
 
         # Les deux "stretch" centrent le bloc verticalement
         layout.addStretch()

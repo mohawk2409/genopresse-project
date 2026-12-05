@@ -37,6 +37,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from docx.enum.text import WD_BREAK
 from docx.enum.section import WD_SECTION
+from docx.dml.color import ColorFormat
 # --- Constantes ---
 # Ces constantes définissent les chemins par défaut pour les fichiers d'entrée,
 # de rapport intermédiaire et de sortie.
@@ -1293,12 +1294,6 @@ def _pretty_nested_value(key: str, value: Any, index: Dict[str, Dict[str, Any]],
 
         return pretty_events if isinstance(value, list) else pretty_events[0]
 
-    # if isinstance(value, str) and ID_PATTERN.match(value):
-    #     return _resolve_reference(value, index, current_node)
-    # if isinstance(value, dict) and '@id' in value and len(value) == 1:
-    #     reference_id = str(value.get('@id'))
-    #     return _resolve_reference(reference_id, index, current_node)
-
     if key == 'OBJE':
         entries = value if isinstance(value, list) else [value]
         pretty_media: List[Any] = []
@@ -1820,7 +1815,7 @@ def _dict_to_text_lines(data: Any, indent: int = 0) -> List[str]:
     return lines
 
 
-def _create_cover_page(document: Document, first_person_name: str, name_author: Optional[str] = "", book_title: Optional[str]= ""):
+def _create_cover_page(document: Document, first_person_name: str, name_author: Optional[str] = "", book_title: Optional[str]= "", editor:Optional[str]= "", year: Optional[str]=""):
     """
     Crée une page de garde simple au début du document.
     """
@@ -1844,7 +1839,6 @@ def _create_cover_page(document: Document, first_person_name: str, name_author: 
     font.name = "Garamond"
     p_personne = document.add_paragraph()
     p_personne.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    # p_personne.font = "Garamond"
     run_personne = p_personne.add_run(f"de {first_person_name}\n\n")
     run_personne.font.size = Pt(18)
     run_personne.font.name = "Georgia"
@@ -1864,6 +1858,24 @@ def _create_cover_page(document: Document, first_person_name: str, name_author: 
     except FileNotFoundError:
         document.add_paragraph("(Images non trouvées, veuillez vérifier les chemins)")
 
+
+    if editor != "":
+        p_editor = document.add_paragraph()
+        p_editor.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run_editor = p_editor.add_run(f"\n\n\n\n\n\n\n{editor}")
+        font = run_editor.font
+        run_editor.font.size = Pt(14)
+        run_editor.font.name = "Garamond"
+    
+    if year != "":
+        p_year = document.add_paragraph()
+        p_year.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run_year = p_year.add_run(f"{year}")
+        font = run_year.font
+        run_year.font.size = Pt(14)
+        font.color.rgb = RGBColor(128,128,128)
+        run_year.font.name = "Garamond"
+        run_year.italic = True
     # Ajoute un saut de page pour que le contenu suivant commence sur une nouvelle page
     document.add_page_break()
 
@@ -1877,7 +1889,9 @@ def generate_docx(report_path: Optional[str] = None,
                   media_path: Optional[str] = "/resources",
                   nb_gen: Optional[str] = "",
                   name_author: Optional[str] = "",
-                  book_title: Optional[str] = "") -> Path:
+                  book_title: Optional[str] = "",
+                  editor: Optional[str] ="",
+                  year: Optional[str]="") -> Path:
     """
     Orchestre la deuxième étape : la génération du document Word (.docx).
     1. S'assure que le rapport intermédiaire existe (le génère si besoin).
@@ -1921,10 +1935,31 @@ def generate_docx(report_path: Optional[str] = None,
         for p in report.get('people', [])
         if p.get('id')
     }
-    _create_cover_page(document, first_person_name, name_author, book_title)
+    _create_cover_page(document, first_person_name, name_author, book_title, editor, year)
     # ------------------------------------
 
     _set_header_footer(document, 'GEDCOM JSON report')
+
+    toc_title = _add_heading(document, "Table des matières\n", 1)
+    # toc_title.font.size = Pt(31.5)
+    setStyle(toc_title, "Titre", WD_ALIGN_PARAGRAPH.CENTER)
+    toc_title.runs[0].bold = False
+    toc_title.runs[0].font.size = Pt(31.5)
+    toc_anchor = document.add_paragraph()
+    toc_entries: List[Tuple[str, str]] = []   # (texte affiché, nom du signet)
+    document.add_page_break()
+
+
+    # Nombre de personnes connues par génération (pour "Cette section présente N ancêtres…")
+    people_per_gen: Dict[int, int] = {}
+    for person in report.get('people', []):
+        gen = _generation_number(person.get('generation'))
+
+        if gen is not None:
+            if nb_gen == gen:
+                last_gen = None
+            people_per_gen[gen] = people_per_gen.get(gen, 0) + 1
+    last_gen = None
 
     title_paragraph = document.add_paragraph()
     title_paragraph.add_run(f"\n\n\n\n\n")
@@ -1947,31 +1982,7 @@ def generate_docx(report_path: Optional[str] = None,
     generation_paragraph.paragraph_format.alignment =  WD_ALIGN_PARAGRAPH.RIGHT
     p = document.add_paragraph()
     p.add_run("\n")
-
-
-
-
-    # Table des matières : on réserve sa place ici, et on la remplit à la fin
-    # (une fois que toutes les sections existent), voir _fill_table_of_contents.
     document.add_page_break()
-    toc_title = _add_heading(document, "Table des matières", 1)
-    setStyle(toc_title, "Titre", WD_ALIGN_PARAGRAPH.LEFT)
-    toc_title.runs[0].bold = False
-    toc_anchor = document.add_paragraph()
-    toc_entries: List[Tuple[str, str]] = []   # (texte affiché, nom du signet)
-    document.add_page_break()
-
-
-    # Nombre de personnes connues par génération (pour "Cette section présente N ancêtres…")
-    people_per_gen: Dict[int, int] = {}
-    for person in report.get('people', []):
-        gen = _generation_number(person.get('generation'))
-
-        if gen is not None:
-            if nb_gen == gen:
-                last_gen = None
-            people_per_gen[gen] = people_per_gen.get(gen, 0) + 1
-    last_gen = None
     for person in report.get('people', []):
         generation = _generation_number(person.get('generation'))
         if generation != None:
