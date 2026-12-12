@@ -40,9 +40,11 @@ class MainWindow(QWidget):
         self.main_page = MainPage(self)
         self.index_page = IndexPage(self)
         self.cover_page = CoverPage(self)
+        self.summary_page = SummaryPage(self)
         self.stack.addWidget(self.main_page)
         self.stack.addWidget(self.index_page)
         self.stack.addWidget(self.cover_page)
+        self.stack.addWidget(self.summary_page)
         layout1 = QVBoxLayout()
         layout1.addWidget(self.stack)
         self.setLayout(layout1)
@@ -58,6 +60,9 @@ class MainWindow(QWidget):
 
     def show_cover(self):
         self.stack.setCurrentWidget(self.cover_page)
+
+    def show_summary(self):
+        self.stack.setCurrentWidget(self.summary_page)
 
 
 class MainPage(QWidget):
@@ -142,13 +147,16 @@ class MainPage(QWidget):
         h_actions = QHBoxLayout()
         btn_indexs = QPushButton("Index")
         btn_cover = QPushButton("Page de garde")
+        btn_summary = QPushButton("Résumé")
         btn_indexs.clicked.connect(self.window_.show_index)
         btn_cover.clicked.connect(self.window_.show_cover)
+        btn_summary.clicked.connect(self.window_.show_summary)
         self.btn_generate = QPushButton('Generate')
         self.btn_generate.clicked.connect(self.generate)
         self.btn_generate.setDefault(True)
         h_actions.addWidget(btn_indexs)
         h_actions.addWidget(btn_cover)
+        h_actions.addWidget(btn_summary)
         h_actions.addStretch()
         h_actions.addWidget(self.btn_generate)
         layout1.addLayout(h_actions)
@@ -326,6 +334,38 @@ class CoverPage(QWidget):
         self.editor = QLineEdit("")
         grid.addWidget(self.editor_l, 3, 0, alignment=label_align)
         grid.addWidget(self.editor, 3, 1)
+
+        # Les deux "stretch" centrent le bloc verticalement
+        layout.addStretch()
+        layout.addWidget(title, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(16)
+        layout.addWidget(form, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch()
+        self.setLayout(layout)
+
+
+class SummaryPage(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window_ = window
+        layout = QVBoxLayout()
+        btn_back = QPushButton("← Retour")
+        btn_back.clicked.connect(self.window_.show_main)
+        layout.addWidget(btn_back, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        title = QLabel("Résumé")
+        title.setFont(QFont('Arial', 18, QFont.Weight.Bold))
+
+        # Rectangle invisible qui regroupe les libellés et les champs
+        form = QWidget()
+        form.setFixedWidth(380)
+        grid = QGridLayout(form)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        label_align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+        # Ajoute tes champs ici
 
         # Les deux "stretch" centrent le bloc verticalement
         layout.addStretch()
